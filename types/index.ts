@@ -99,6 +99,8 @@ export interface DocumentRow {
   paragraph_count: number | null;
   seg_cursor: number;
   total_nodes: number;
+  /** Carpeta de la Biblioteca (null = sin carpeta). */
+  folder_id?: string | null;
 }
 
 export type SectionStatus = "available" | "queued" | "processing" | "done";

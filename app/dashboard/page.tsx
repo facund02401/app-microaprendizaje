@@ -3,6 +3,8 @@ import { Plus } from "lucide-react";
 import { NodeSizeSetting } from "@/components/library/NodeSizeSetting";
 import { parseNodeSize, type NodeSize } from "@/lib/node-size";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { NewFolder } from "@/components/library/NewFolder";
+import { FolderActions } from "@/components/library/FolderActions";
 import { LibraryCard } from "@/components/library/LibraryCard";
 import { countSections } from "@/lib/documents";
 import { loadReadingWpm } from "@/lib/reading-pace-server";
@@ -19,6 +21,7 @@ export default async function Dashboard() {
   let signedIn = false;
   let nodeSize: NodeSize = "short";
   let wpm: number | undefined;
+  let folders: { id: string; name: string }[] = [];
 
   if (supabaseConfigured) {
     const { supabase, user } = await getUser();
@@ -30,9 +33,20 @@ export default async function Dashboard() {
         .select("*, document_sections(status)")
         .order("created_at", { ascending: false });
       documents = (data ?? []) as typeof documents;
+      // Si la tabla de carpetas todavía no existe (migración 007 sin aplicar), la Biblioteca sigue igual.
+      const { data: folderData } = await supabase.from("folders").select("id, name").order("created_at");
+      folders = folderData ?? [];
       wpm = await loadReadingWpm(supabase);
     }
   }
+
+  const folderIds = new Set(folders.map((f) => f.id));
+  const loose = documents.filter((d) => !d.folder_id || !folderIds.has(d.folder_id));
+  const card = (doc: (typeof documents)[number]) => (
+    <li key={doc.id}>
+      <LibraryCard doc={doc} counts={countSections(doc.document_sections)} wpm={wpm} folders={folders} />
+    </li>
+  );
 
   const sampleNodes = flatNodes(mockBook);
 
@@ -57,12 +71,42 @@ export default async function Dashboard() {
 
           {signedIn && <NodeSizeSetting initial={nodeSize} />}
 
+          {signedIn && (
+            <div className="mb-6">
+              <NewFolder />
+            </div>
+          )}
+
+          {folders.map((folder) => {
+            const inside = documents.filter((d) => d.folder_id === folder.id);
+            return (
+              <details key={folder.id} open className="mb-6">
+                <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 font-serif text-[19px] font-semibold">
+                  <span>
+                    📁 {folder.name}
+                    <span className="ml-2 font-mono text-[11.5px] font-normal text-muted-foreground">{inside.length}</span>
+                  </span>
+                </summary>
+                <div className="mb-2">
+                  <FolderActions folderId={folder.id} name={folder.name} />
+                </div>
+                {inside.length > 0 ? (
+                  <ul className="space-y-3">{inside.map(card)}</ul>
+                ) : (
+                  <p className="font-sans text-[13.5px] text-muted-foreground">
+                    Carpeta vacía. Mové un texto acá con el selector «Carpeta» de su tarjeta.
+                  </p>
+                )}
+              </details>
+            );
+          })}
+
+          {folders.length > 0 && loose.length > 0 && (
+            <h2 className="mb-3 font-serif text-[19px] font-semibold text-muted-foreground">Sin carpeta</h2>
+          )}
+
           <ul className="space-y-3">
-            {documents.map((doc) => (
-              <li key={doc.id}>
-                <LibraryCard doc={doc} counts={countSections(doc.document_sections)} wpm={wpm} />
-              </li>
-            ))}
+            {loose.map(card)}
 
             <li>
               <Link

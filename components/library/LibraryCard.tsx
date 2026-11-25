@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { EditDocumentInfo } from "@/components/library/EditDocumentInfo";
 import { DeleteDocument } from "@/components/library/DeleteDocument";
+import { MoveToFolder } from "@/components/library/MoveToFolder";
 import { formatMinutes } from "@/lib/ingest/estimate";
 import { DEFAULT_READING_WPM } from "@/lib/reading-pace";
 import { statusLabel, type SectionCounts } from "@/lib/documents";
@@ -19,9 +20,11 @@ interface Props {
   counts: SectionCounts;
   /** Ritmo del lector en palabras por minuto, para el tiempo aproximado. */
   wpm?: number;
+  /** Carpetas disponibles; si hay alguna, la tarjeta permite mover el texto. */
+  folders?: { id: string; name: string }[];
 }
 
-export function LibraryCard({ doc, counts, wpm = DEFAULT_READING_WPM }: Props) {
+export function LibraryCard({ doc, counts, wpm = DEFAULT_READING_WPM, folders = [] }: Props) {
   // Solo textos de una parte (artículos): en libros largos un total sería un contador de deuda (regla 3).
   const approxMinutes = counts.total === 1 && doc.word_count ? doc.word_count / wpm : null;
   const readable = doc.total_nodes > 0;
@@ -67,6 +70,9 @@ export function LibraryCard({ doc, counts, wpm = DEFAULT_READING_WPM }: Props) {
           </Link>
         ) : (
           <span />
+        )}
+        {folders.length > 0 && (
+          <MoveToFolder documentId={doc.id} folderId={doc.folder_id ?? null} folders={folders} />
         )}
         <EditDocumentInfo documentId={doc.id} title={doc.title} author={doc.author} className="text-[11.5px]" />
         <DeleteDocument documentId={doc.id} filePath={doc.file_path} disabled={processing} className="text-[11.5px]" />
