@@ -7,8 +7,12 @@ import { getUser } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Subir documento — Nodos" };
 
 export default async function UploadPage() {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) redirect("/login");
+
+  // Si la tabla de carpetas todavía no existe, la subida funciona igual (sin selector útil).
+  const { data: folderData } = await supabase.from("folders").select("id, name").order("created_at");
+  const folders = folderData ?? [];
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -23,7 +27,7 @@ export default async function UploadPage() {
             Primero leemos el archivo (gratis) y te mostramos cuánto costaría procesarlo con IA.
             Nada se procesa hasta que lo confirmes.
           </p>
-          <UploadDropzone userId={user.id} />
+          <UploadDropzone userId={user.id} folders={folders} />
         </div>
       </main>
     </div>
