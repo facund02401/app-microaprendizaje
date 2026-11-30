@@ -68,11 +68,27 @@ export function UploadDropzone({
     const id = crypto.randomUUID();
     const path = `${userId}/${id}/${safeName(file.name)}`;
 
+    // Leemos el archivo entero antes de subirlo: en el celular, Chrome a veces no puede leer
+    // el archivo elegido (p. ej. si está solo en la nube de Drive) y la subida muere sin avisar.
+    let body: Blob;
+    try {
+      body = new Blob([await file.arrayBuffer()], { type: file.type });
+    } catch {
+      return {
+        ok: false,
+        message:
+          "El teléfono no pudo leer el archivo. Si está en Drive, descargalo primero al teléfono (o a la compu) y elegilo desde ahí.",
+      };
+    }
+
     const { error: upErr } = await supabase.storage
       .from(DOCUMENTS_BUCKET)
-      .upload(path, file, { contentType: file.type || undefined, upsert: false });
+      .upload(path, body, { contentType: file.type || undefined, upsert: false });
     if (upErr) {
-      return { ok: false, message: "No se pudo subir el archivo. Revisá la conexión y probá de nuevo." };
+      return {
+        ok: false,
+        message: `No se pudo subir el archivo (${upErr.message || "sin detalle"}). Revisá la conexión y probá de nuevo.`,
+      };
     }
 
     const { error: dbErr } = await supabase.from("documents").insert({
